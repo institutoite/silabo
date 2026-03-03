@@ -372,7 +372,7 @@ class PracticeController extends Controller
         foreach ($grouped as $familyKey => $items) {
             $result[] = [
                 'key' => $familyKey,
-                'label' => $familyKey.' ('.implode(' ', $items).')',
+                'label' => $familyKey,
                 'items' => $items,
             ];
         }

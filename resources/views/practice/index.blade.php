@@ -591,6 +591,38 @@
         return curriculum[mode] || [];
     }
 
+    function setInitialIndexForMode(mode) {
+        const list = listForMode(mode);
+        if (!list || list.length === 0) {
+            state.indexByMode[mode] = 0;
+            return;
+        }
+
+        if (mode === "syllable") {
+            state.indexByMode[mode] = Math.floor(Math.random() * list.length);
+            return;
+        }
+
+        state.indexByMode[mode] = 0;
+    }
+
+    function nextIndexForMode(mode, list) {
+        if (!list || list.length === 0) return 0;
+
+        if (mode !== "syllable") {
+            return (state.indexByMode[mode] + 1) % list.length;
+        }
+
+        if (list.length === 1) return 0;
+
+        const current = state.indexByMode[mode] % list.length;
+        let next = current;
+        while (next === current) {
+            next = Math.floor(Math.random() * list.length);
+        }
+        return next;
+    }
+
     function currentItem() {
         const list = listForMode(state.mode);
         if (!list || list.length === 0) return null;
@@ -667,7 +699,7 @@
                 } else {
                     state.selectedFamilyKeys.add(family.key);
                 }
-                state.indexByMode.syllable = 0;
+                setInitialIndexForMode("syllable");
                 state.imageVisible = false;
                 render();
             });
@@ -686,7 +718,7 @@
         if (!state.access.can_practice) return;
         const list = listForMode(state.mode);
         if (!list || list.length === 0) return;
-        state.indexByMode[state.mode] = (state.indexByMode[state.mode] + 1) % list.length;
+        state.indexByMode[state.mode] = nextIndexForMode(state.mode, list);
         state.imageVisible = false;
         render();
     }
@@ -783,17 +815,18 @@
     refs.btnNext.addEventListener("click", goNext);
     refs.btnFamiliesAll.addEventListener("click", () => {
         state.selectedFamilyKeys = new Set(initialSyllableFamilies.map((family) => family.key));
-        state.indexByMode.syllable = 0;
+        setInitialIndexForMode("syllable");
         state.imageVisible = false;
         render();
     });
     refs.btnFamiliesNone.addEventListener("click", () => {
         state.selectedFamilyKeys = new Set();
-        state.indexByMode.syllable = 0;
+        setInitialIndexForMode("syllable");
         state.imageVisible = false;
         render();
     });
 
+    setInitialIndexForMode("syllable");
     render();
 </script>
 </body>
