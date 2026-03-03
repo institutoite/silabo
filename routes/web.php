@@ -22,6 +22,9 @@ Route::middleware('guest')->group(function (): void {
 Route::middleware('auth')->group(function (): void {
     Route::get('/practice', [PracticeController::class, 'index'])->name('practice.index');
     Route::post('/practice/attempt', [PracticeController::class, 'attempt'])->name('practice.attempt');
+    Route::post('/practice/subscribe', [PracticeController::class, 'subscribe'])->name('practice.subscribe');
+    Route::get('/practice/payments/{payment}', [PracticeController::class, 'showPayment'])->name('practice.payment.show');
+    Route::post('/practice/payments/{payment}/confirm', [PracticeController::class, 'confirmPayment'])->name('practice.payment.confirm');
     Route::get('/content', [ContentController::class, 'index'])->name('content.index');
     Route::post('/content/syllables', [ContentController::class, 'storeSyllable'])->name('content.syllables.store');
     Route::put('/content/syllables/{syllable}', [ContentController::class, 'updateSyllable'])->name('content.syllables.update');

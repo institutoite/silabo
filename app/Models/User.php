@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 
 class User extends Authenticatable
 {
@@ -22,6 +23,8 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'plan_type',
+        'plan_ends_at',
     ];
 
     /**
@@ -44,11 +47,35 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'plan_ends_at' => 'datetime',
         ];
     }
 
     public function readingStats(): HasMany
     {
         return $this->hasMany(ReadingStat::class);
+    }
+
+    public function dailyPracticeUsages(): HasMany
+    {
+        return $this->hasMany(DailyPracticeUsage::class);
+    }
+
+    public function subscriptionPayments(): HasMany
+    {
+        return $this->hasMany(SubscriptionPayment::class);
+    }
+
+    public function hasActiveSubscription(): bool
+    {
+        if (! in_array($this->plan_type, ['monthly', 'yearly'], true)) {
+            return false;
+        }
+
+        if (! $this->plan_ends_at instanceof Carbon) {
+            return false;
+        }
+
+        return $this->plan_ends_at->isFuture();
     }
 }

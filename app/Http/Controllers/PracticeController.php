@@ -2,40 +2,59 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DailyPracticeUsage;
 use App\Models\ReadingStat;
 use App\Models\Sentence;
+use App\Models\SubscriptionPayment;
 use App\Models\Syllable;
+use App\Models\User;
 use App\Models\Word;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class PracticeController extends Controller
 {
     private const MASTERY_MIN_ATTEMPTS = 5;
     private const MASTERY_MIN_ACCURACY = 0.8;
+    private const FREE_DAILY_ATTEMPTS = 20;
 
     public function index(Request $request): View
     {
-        [$curriculum, $stats] = $this->buildCurriculumForUser($request->user()->id);
+        $user = $request->user();
+        [$curriculum, $stats] = $this->buildCurriculumForUser($user->id);
 
         return view('practice.index', [
             'curriculum' => $curriculum,
             'stats' => $stats,
-            'userName' => $request->user()->name,
+            'userName' => $user->name,
+            'access' => $this->buildAccessState($user),
+            'syllableFamilies' => $this->buildSyllableFamilies($curriculum['syllable']),
         ]);
     }
 
     public function attempt(Request $request): JsonResponse
     {
+        $user = $request->user();
+        $access = $this->buildAccessState($user);
+        if (! $access['can_practice']) {
+            return response()->json([
+                'message' => 'Llegaste al limite gratis de hoy.',
+                'access' => $access,
+            ], 402);
+        }
+
         $data = $request->validate([
             'type' => ['required', 'in:syllable,word,sentence'],
             'item_key' => ['required', 'string', 'max:100'],
             'result' => ['required', 'in:correct,incorrect'],
         ]);
 
-        [$curriculum] = $this->buildCurriculumForUser($request->user()->id);
+        [$curriculum] = $this->buildCurriculumForUser($user->id);
         $isKnownItem = collect($curriculum[$data['type']])->contains(
             fn (array $entry): bool => $entry['key'] === $data['item_key']
         );
@@ -46,7 +65,7 @@ class PracticeController extends Controller
 
         $stat = ReadingStat::query()->firstOrCreate(
             [
-                'user_id' => $request->user()->id,
+                'user_id' => $user->id,
                 'type' => $data['type'],
                 'item_key' => $data['item_key'],
             ],
@@ -63,6 +82,7 @@ class PracticeController extends Controller
         }
 
         $stat->refresh();
+        $this->consumeFreeAttempt($user);
 
         return response()->json([
             'item' => [
@@ -71,7 +91,70 @@ class PracticeController extends Controller
                 'correct' => (int) $stat->correct_count,
                 'incorrect' => (int) $stat->incorrect_count,
             ],
+            'access' => $this->buildAccessState($user),
         ]);
+    }
+
+    public function subscribe(Request $request)
+    {
+        $data = $request->validate([
+            'plan' => ['required', 'in:monthly,yearly'],
+            'payment_method' => ['required', 'in:qr,debit_card'],
+        ]);
+
+        $user = $request->user();
+        $payment = SubscriptionPayment::query()->create([
+            'user_id' => $user->id,
+            'plan_type' => $data['plan'],
+            'payment_method' => $data['payment_method'],
+            'amount' => $this->amountForPlan($data['plan']),
+            'currency' => 'BOB',
+            'reference' => strtoupper(Str::random(10)),
+            'status' => 'pending',
+            'metadata' => [
+                'created_from' => 'practice_paywall',
+            ],
+        ]);
+
+        return redirect()->route('practice.payment.show', $payment);
+    }
+
+    public function showPayment(Request $request, SubscriptionPayment $payment): View
+    {
+        abort_unless((int) $payment->user_id === (int) $request->user()->id, 403);
+
+        $planLabel = $payment->plan_type === 'yearly' ? 'Plan anual' : 'Plan mensual';
+        $qrPayload = implode('|', [
+            'SILABO',
+            $payment->reference,
+            number_format((float) $payment->amount, 2, '.', ''),
+            $payment->currency,
+            $planLabel,
+        ]);
+
+        return view('practice.payment', [
+            'payment' => $payment,
+            'planLabel' => $planLabel,
+            'qrImageUrl' => 'https://quickchart.io/qr?size=320&text='.urlencode($qrPayload),
+        ]);
+    }
+
+    public function confirmPayment(Request $request, SubscriptionPayment $payment): RedirectResponse
+    {
+        abort_unless((int) $payment->user_id === (int) $request->user()->id, 403);
+
+        if ($payment->status !== 'approved') {
+            $payment->forceFill([
+                'status' => 'approved',
+                'paid_at' => now(),
+            ])->save();
+        }
+
+        $this->activatePlan($request->user(), $payment->plan_type);
+
+        return redirect()
+            ->route('practice.index')
+            ->with('status', 'Pago confirmado ('.$payment->reference.'). Tu plan ya esta activo.');
     }
 
     /**
@@ -174,5 +257,136 @@ class PracticeController extends Controller
             'image' => $item->image_url ?: null,
             'audio' => $item->audio_url ?: null,
         ];
+    }
+
+    /**
+     * @return array{
+     *  can_practice:bool,
+     *  is_subscribed:bool,
+     *  plan_type:?string,
+     *  plan_ends_at:?string,
+     *  daily_limit:int,
+     *  attempts_used:int,
+     *  attempts_remaining:?int,
+     *  next_reset_at:string,
+     *  plans:array<string,array{name:string,price:string,description:string}>
+     * }
+     */
+    private function buildAccessState(User $user): array
+    {
+        $isSubscribed = $user->hasActiveSubscription();
+        $used = 0;
+        $remaining = null;
+
+        if (! $isSubscribed) {
+            $usage = $this->dailyUsageRecord($user);
+            $used = (int) $usage->attempts_count;
+            $remaining = max(self::FREE_DAILY_ATTEMPTS - $used, 0);
+        }
+
+        return [
+            'can_practice' => $isSubscribed || ($remaining ?? 0) > 0,
+            'is_subscribed' => $isSubscribed,
+            'plan_type' => $isSubscribed ? $user->plan_type : null,
+            'plan_ends_at' => $isSubscribed && $user->plan_ends_at ? $user->plan_ends_at->toIso8601String() : null,
+            'daily_limit' => self::FREE_DAILY_ATTEMPTS,
+            'attempts_used' => $used,
+            'attempts_remaining' => $remaining,
+            'next_reset_at' => now()->addDay()->startOfDay()->toIso8601String(),
+            'plans' => [
+                'monthly' => [
+                    'name' => 'Plan mensual',
+                    'price' => 'Bs 49 / mes',
+                    'description' => 'Acceso ilimitado por 30 dias.',
+                ],
+                'yearly' => [
+                    'name' => 'Plan anual',
+                    'price' => 'Bs 399 / anio',
+                    'description' => 'Acceso ilimitado por 12 meses.',
+                ],
+            ],
+        ];
+    }
+
+    private function amountForPlan(string $plan): float
+    {
+        return $plan === 'yearly' ? 399.00 : 49.00;
+    }
+
+    private function activatePlan(User $user, string $plan): void
+    {
+        $startsAt = now();
+        $endsAt = $plan === 'yearly'
+            ? $startsAt->copy()->addYearNoOverflow()
+            : $startsAt->copy()->addMonthNoOverflow();
+
+        $user->forceFill([
+            'plan_type' => $plan,
+            'plan_ends_at' => $endsAt,
+        ])->save();
+    }
+
+    private function consumeFreeAttempt(User $user): void
+    {
+        if ($user->hasActiveSubscription()) {
+            return;
+        }
+
+        $usage = $this->dailyUsageRecord($user);
+        $usage->increment('attempts_count');
+    }
+
+    private function dailyUsageRecord(User $user): DailyPracticeUsage
+    {
+        return DailyPracticeUsage::query()->firstOrCreate(
+            [
+                'user_id' => $user->id,
+                'usage_date' => Carbon::today()->toDateString(),
+            ],
+            [
+                'attempts_count' => 0,
+            ]
+        );
+    }
+
+    /**
+     * @param list<array{key:string,text:string,image:?string,audio:?string}> $syllables
+     * @return list<array{key:string,label:string,items:list<string>}>
+     */
+    private function buildSyllableFamilies(array $syllables): array
+    {
+        $grouped = [];
+
+        foreach ($syllables as $syllable) {
+            $familyKey = $this->familyKeyForSyllableText((string) $syllable['text']);
+            if (! isset($grouped[$familyKey])) {
+                $grouped[$familyKey] = [];
+            }
+
+            $grouped[$familyKey][] = (string) $syllable['text'];
+        }
+
+        ksort($grouped);
+
+        $result = [];
+        foreach ($grouped as $familyKey => $items) {
+            $result[] = [
+                'key' => $familyKey,
+                'label' => $familyKey.' ('.implode(' ', $items).')',
+                'items' => $items,
+            ];
+        }
+
+        return $result;
+    }
+
+    private function familyKeyForSyllableText(string $text): string
+    {
+        $normalized = trim($text);
+        if ($normalized === '') {
+            return '#';
+        }
+
+        return mb_strtoupper(mb_substr($normalized, 0, 1));
     }
 }

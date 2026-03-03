@@ -68,6 +68,139 @@
             padding: 16px;
             box-shadow: 0 10px 26px rgba(55,95,122,0.16);
         }
+        .flash-ok {
+            border: 1px solid rgba(22,163,74,0.42);
+            background: rgba(22,163,74,0.14);
+            color: #166534;
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+            font-weight: 700;
+        }
+        .usage-banner {
+            border: 1px solid rgba(55,95,122,0.26);
+            background: rgba(55,95,122,0.08);
+            color: var(--secondary-800);
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+            font-weight: 700;
+        }
+        .usage-banner.blocked {
+            border-color: rgba(220,38,38,0.45);
+            background: rgba(220,38,38,0.1);
+            color: #991b1b;
+        }
+        .paywall {
+            border: 1px solid rgba(55,95,122,0.28);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 12px;
+            background: linear-gradient(145deg, rgba(38,186,165,0.1), rgba(55,95,122,0.08));
+        }
+        .paywall h2 {
+            margin: 0 0 6px;
+            color: var(--secondary-800);
+            font-size: 1.2rem;
+        }
+        .paywall p { margin: 0 0 10px; color: var(--secondary-800); }
+        .plan-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+        .plan-card {
+            border: 1px solid rgba(55,95,122,0.28);
+            border-radius: 12px;
+            background: #fff;
+            padding: 12px;
+        }
+        .plan-name {
+            margin: 0 0 4px;
+            color: var(--secondary);
+            font-size: 0.94rem;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+        .plan-price {
+            margin: 0;
+            color: var(--ink);
+            font-size: 1.3rem;
+            font-weight: 800;
+        }
+        .plan-desc { margin: 5px 0 10px; color: var(--muted); font-size: 0.9rem; }
+        .plan-btn {
+            width: 100%;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-weight: 700;
+            cursor: pointer;
+            color: #fff;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+        }
+        .plan-btn:hover { filter: brightness(0.96); }
+        .plan-btn-alt {
+            margin-top: 8px;
+            background: rgba(55,95,122,0.9);
+        }
+        .family-filter {
+            border: 1px solid rgba(55,95,122,0.25);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 12px;
+            background: #fff;
+        }
+        .family-filter-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        .family-filter-title {
+            margin: 0;
+            color: var(--secondary-800);
+            font-size: 0.95rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        .family-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .family-action-btn {
+            border: 1px solid rgba(55,95,122,0.32);
+            border-radius: 999px;
+            padding: 5px 10px;
+            background: #fff;
+            color: var(--secondary);
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .family-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .family-option {
+            border: 1px solid rgba(55,95,122,0.32);
+            border-radius: 999px;
+            padding: 7px 11px;
+            background: #fff;
+            color: var(--secondary);
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .family-option.active {
+            border-color: rgba(38,186,165,0.6);
+            background: rgba(38,186,165,0.18);
+            color: var(--primary-800);
+        }
         .mode { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
         .mode button {
             border: 1px solid rgba(55,95,122,0.32);
@@ -236,6 +369,7 @@
             .item-text.mode-sentence { font-size: clamp(1.8rem, 9vw, 3.2rem); }
             .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .next-btn { grid-column: span 2; }
+            .plan-grid { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -255,7 +389,65 @@
         </div>
     </div>
 
+    @if (session('status'))
+        <div class="flash-ok">{{ session('status') }}</div>
+    @endif
+
     <section class="card">
+        <div class="usage-banner" id="usageBanner"></div>
+
+        <section class="paywall" id="paywallPanel" hidden>
+            <h2>Quieres continuar aprendiendo sin limites?</h2>
+            <p id="paywallMessage">Adquiere uno de nuestros planes y practica cuando quieras.</p>
+            <div class="plan-grid">
+                <article class="plan-card">
+                    <h3 class="plan-name">{{ $access['plans']['monthly']['name'] }}</h3>
+                    <p class="plan-price">{{ $access['plans']['monthly']['price'] }}</p>
+                    <p class="plan-desc">{{ $access['plans']['monthly']['description'] }}</p>
+                    <form method="POST" action="{{ route('practice.subscribe') }}">
+                        @csrf
+                        <input type="hidden" name="plan" value="monthly">
+                        <input type="hidden" name="payment_method" value="qr">
+                        <button class="plan-btn" type="submit">Pagar por QR</button>
+                    </form>
+                    <form method="POST" action="{{ route('practice.subscribe') }}">
+                        @csrf
+                        <input type="hidden" name="plan" value="monthly">
+                        <input type="hidden" name="payment_method" value="debit_card">
+                        <button class="plan-btn plan-btn-alt" type="submit">Pagar con tarjeta de debito</button>
+                    </form>
+                </article>
+                <article class="plan-card">
+                    <h3 class="plan-name">{{ $access['plans']['yearly']['name'] }}</h3>
+                    <p class="plan-price">{{ $access['plans']['yearly']['price'] }}</p>
+                    <p class="plan-desc">{{ $access['plans']['yearly']['description'] }}</p>
+                    <form method="POST" action="{{ route('practice.subscribe') }}">
+                        @csrf
+                        <input type="hidden" name="plan" value="yearly">
+                        <input type="hidden" name="payment_method" value="qr">
+                        <button class="plan-btn" type="submit">Pagar por QR</button>
+                    </form>
+                    <form method="POST" action="{{ route('practice.subscribe') }}">
+                        @csrf
+                        <input type="hidden" name="plan" value="yearly">
+                        <input type="hidden" name="payment_method" value="debit_card">
+                        <button class="plan-btn plan-btn-alt" type="submit">Pagar con tarjeta de debito</button>
+                    </form>
+                </article>
+            </div>
+        </section>
+
+        <section class="family-filter" id="familyFilter">
+            <div class="family-filter-head">
+                <h3 class="family-filter-title">Familias de silabas a practicar</h3>
+                <div class="family-actions">
+                    <button type="button" class="family-action-btn" id="btnFamiliesAll">Todas</button>
+                    <button type="button" class="family-action-btn" id="btnFamiliesNone">Ninguna</button>
+                </div>
+            </div>
+            <div class="family-options" id="familyOptions"></div>
+        </section>
+
         <div class="mode">
             <button type="button" data-mode="syllable" class="active">Silabas</button>
             <button type="button" data-mode="word">Palabras</button>
@@ -301,6 +493,8 @@
 <script>
     const curriculum = @json($curriculum);
     const initialStats = @json($stats);
+    const initialAccess = @json($access);
+    const initialSyllableFamilies = @json($syllableFamilies);
 
     const modeLabels = {
         syllable: "Silaba actual",
@@ -317,6 +511,8 @@
         },
         stats: { ...initialStats },
         imageVisible: false,
+        access: { ...initialAccess },
+        selectedFamilyKeys: new Set(initialSyllableFamilies.map((family) => family.key)),
     };
 
     let autoNextTimer = null;
@@ -333,9 +529,65 @@
         btnIncorrect: document.getElementById("btnIncorrect"),
         btnAudio: document.getElementById("btnAudio"),
         btnNext: document.getElementById("btnNext"),
+        usageBanner: document.getElementById("usageBanner"),
+        paywallPanel: document.getElementById("paywallPanel"),
+        paywallMessage: document.getElementById("paywallMessage"),
+        familyFilter: document.getElementById("familyFilter"),
+        familyOptions: document.getElementById("familyOptions"),
+        btnFamiliesAll: document.getElementById("btnFamiliesAll"),
+        btnFamiliesNone: document.getElementById("btnFamiliesNone"),
     };
 
+    function formatDate(isoString) {
+        if (!isoString) return "";
+        return new Date(isoString).toLocaleDateString("es-BO", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+        });
+    }
+
+    function renderAccess() {
+        const access = state.access;
+        if (access.is_subscribed) {
+            const plan = access.plan_type === "yearly" ? "anual" : "mensual";
+            refs.usageBanner.classList.remove("blocked");
+            refs.usageBanner.textContent = `Plan ${plan} activo hasta ${formatDate(access.plan_ends_at)}. Acceso ilimitado habilitado.`;
+            refs.paywallPanel.hidden = true;
+            return;
+        }
+
+        if (access.can_practice) {
+            refs.usageBanner.classList.remove("blocked");
+            refs.usageBanner.textContent = `Lecturas gratis hoy: ${access.attempts_remaining} de ${access.daily_limit} disponibles.`;
+            refs.paywallPanel.hidden = true;
+            return;
+        }
+
+        refs.usageBanner.classList.add("blocked");
+        refs.usageBanner.textContent = `Llegaste al limite gratis de hoy (${access.daily_limit}). Puedes esperar hasta manana ${formatDate(access.next_reset_at)} o activar un plan para continuar sin limites.`;
+        refs.paywallMessage.textContent = "Si quieres continuar aprendiendo sin limites, adquiere nuestros planes mensual o anual.";
+        refs.paywallPanel.hidden = false;
+    }
+
+    function syllableFamilyKeyForItem(item) {
+        const text = (item?.text || "").trim();
+        if (!text) return "#";
+        return text.charAt(0).toUpperCase();
+    }
+
+    function filteredSyllablesByFamily() {
+        const list = curriculum.syllable || [];
+        if (state.selectedFamilyKeys.size === 0) return [];
+
+        return list.filter((item) => state.selectedFamilyKeys.has(syllableFamilyKeyForItem(item)));
+    }
+
     function listForMode(mode) {
+        if (mode === "syllable") {
+            return filteredSyllablesByFamily();
+        }
+
         return curriculum[mode] || [];
     }
 
@@ -355,12 +607,23 @@
     }
 
     function render() {
+        renderAccess();
+
         const item = currentItem();
-        const hasItems = item !== null;
+        const canPractice = Boolean(state.access.can_practice);
+        const hasItems = item !== null && canPractice;
         const current = hasItems ? statsFor(state.mode, item.key) : { correct: 0, incorrect: 0 };
 
         refs.modeLabel.textContent = modeLabels[state.mode];
-        refs.itemText.textContent = hasItems ? item.text : "Sin elementos habilitados en este modo";
+        if (!canPractice) {
+            refs.itemText.textContent = "Limite diario alcanzado";
+        } else {
+            refs.itemText.textContent = hasItems
+                ? item.text
+                : (state.mode === "syllable"
+                    ? "No hay silabas en las familias seleccionadas"
+                    : "Sin elementos habilitados en este modo");
+        }
         refs.itemText.className = `item-text mode-${state.mode}`;
         refs.itemCorrect.textContent = current.correct;
         refs.itemIncorrect.textContent = current.incorrect;
@@ -380,6 +643,35 @@
 
         refs.modeButtons.forEach((button) => {
             button.classList.toggle("active", button.dataset.mode === state.mode);
+            button.disabled = !canPractice;
+        });
+
+        renderFamilyFilter();
+    }
+
+    function renderFamilyFilter() {
+        refs.familyFilter.hidden = initialSyllableFamilies.length === 0;
+        refs.familyOptions.innerHTML = "";
+
+        initialSyllableFamilies.forEach((family) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "family-option";
+            if (state.selectedFamilyKeys.has(family.key)) {
+                button.classList.add("active");
+            }
+            button.textContent = family.label;
+            button.addEventListener("click", () => {
+                if (state.selectedFamilyKeys.has(family.key)) {
+                    state.selectedFamilyKeys.delete(family.key);
+                } else {
+                    state.selectedFamilyKeys.add(family.key);
+                }
+                state.indexByMode.syllable = 0;
+                state.imageVisible = false;
+                render();
+            });
+            refs.familyOptions.appendChild(button);
         });
     }
 
@@ -391,6 +683,7 @@
 
     function goNext() {
         clearAutoNext();
+        if (!state.access.can_practice) return;
         const list = listForMode(state.mode);
         if (!list || list.length === 0) return;
         state.indexByMode[state.mode] = (state.indexByMode[state.mode] + 1) % list.length;
@@ -400,6 +693,10 @@
 
     async function sendAttempt(result) {
         clearAutoNext();
+        if (!state.access.can_practice) {
+            render();
+            return;
+        }
         const item = currentItem();
         if (!item) return;
 
@@ -417,7 +714,17 @@
             }),
         });
 
-        if (!response.ok) return;
+        if (!response.ok) {
+            try {
+                const errorData = await response.json();
+                if (errorData.access) {
+                    state.access = errorData.access;
+                    render();
+                }
+            } catch (_) {
+            }
+            return;
+        }
 
         const data = await response.json();
         const key = statKey(data.item.type, data.item.item_key);
@@ -425,6 +732,9 @@
             correct: data.item.correct,
             incorrect: data.item.incorrect,
         };
+        if (data.access) {
+            state.access = data.access;
+        }
 
         state.imageVisible = true;
         render();
@@ -471,6 +781,18 @@
     refs.btnIncorrect.addEventListener("click", () => sendAttempt("incorrect"));
     refs.btnAudio.addEventListener("click", speakCurrent);
     refs.btnNext.addEventListener("click", goNext);
+    refs.btnFamiliesAll.addEventListener("click", () => {
+        state.selectedFamilyKeys = new Set(initialSyllableFamilies.map((family) => family.key));
+        state.indexByMode.syllable = 0;
+        state.imageVisible = false;
+        render();
+    });
+    refs.btnFamiliesNone.addEventListener("click", () => {
+        state.selectedFamilyKeys = new Set();
+        state.indexByMode.syllable = 0;
+        state.imageVisible = false;
+        render();
+    });
 
     render();
 </script>
