@@ -78,71 +78,130 @@
             font-weight: 700;
         }
         .usage-banner {
-            border: 1px solid rgba(55,95,122,0.26);
-            background: rgba(55,95,122,0.08);
+            border: 1px solid #d5dde5;
+            background: #f7fafc;
             color: var(--secondary-800);
-            border-radius: 12px;
-            padding: 10px 12px;
+            border-radius: 14px;
+            padding: 12px 14px;
             margin-bottom: 12px;
-            font-weight: 700;
+        }
+        .usage-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-weight: 800;
+            color: #20364a;
+        }
+        .usage-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            background: #16a34a;
+            flex: 0 0 auto;
+        }
+        .usage-detail {
+            margin-top: 6px;
+            color: var(--muted);
+            font-size: 0.94rem;
+            line-height: 1.35;
         }
         .usage-banner.blocked {
-            border-color: rgba(220,38,38,0.45);
-            background: rgba(220,38,38,0.1);
+            border-color: #f1c8c8;
+            background: #fff6f6;
+        }
+        .usage-banner.blocked .usage-row {
             color: #991b1b;
         }
+        .usage-banner.blocked .usage-dot {
+            background: #dc2626;
+        }
+        .usage-banner.blocked .usage-detail {
+            color: #7f1d1d;
+        }
         .paywall {
-            border: 1px solid rgba(55,95,122,0.28);
-            border-radius: 14px;
-            padding: 14px;
+            border: 1px solid #d8e0e8;
+            border-radius: 16px;
+            padding: 16px;
             margin-bottom: 12px;
-            background: linear-gradient(145deg, rgba(38,186,165,0.1), rgba(55,95,122,0.08));
+            background: linear-gradient(165deg, #ffffff 0%, #f7fbff 100%);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.8);
         }
         .paywall h2 {
-            margin: 0 0 6px;
-            color: var(--secondary-800);
-            font-size: 1.2rem;
+            margin: 0 0 4px;
+            color: #162c3d;
+            font-size: 1.14rem;
         }
-        .paywall p { margin: 0 0 10px; color: var(--secondary-800); }
+        .paywall p {
+            margin: 0 0 12px;
+            color: #475569;
+            font-size: 0.95rem;
+        }
         .plan-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 10px;
+            gap: 12px;
         }
         .plan-card {
-            border: 1px solid rgba(55,95,122,0.28);
-            border-radius: 12px;
+            border: 1px solid #d8e0e8;
+            border-radius: 14px;
             background: #fff;
-            padding: 12px;
+            padding: 14px;
+            box-shadow: 0 8px 22px rgba(37, 56, 74, 0.08);
+            position: relative;
+            overflow: hidden;
+        }
+        .plan-card::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 0;
+            height: 3px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+        }
+        .plan-card.featured {
+            border-color: #b7d4ec;
+            background: linear-gradient(170deg, #ffffff, #f8fcff);
         }
         .plan-name {
             margin: 0 0 4px;
-            color: var(--secondary);
-            font-size: 0.94rem;
+            color: #27445a;
+            font-size: 0.82rem;
             font-weight: 800;
             text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .plan-tag {
+            display: inline-block;
+            margin: 0 0 8px;
+            padding: 4px 8px;
+            border-radius: 999px;
+            border: 1px solid #c6d7e6;
+            background: #f5f9fd;
+            color: #1f4c69;
+            font-size: 0.74rem;
+            font-weight: 700;
         }
         .plan-price {
             margin: 0;
             color: var(--ink);
-            font-size: 1.3rem;
+            font-size: 1.4rem;
             font-weight: 800;
         }
-        .plan-desc { margin: 5px 0 10px; color: var(--muted); font-size: 0.9rem; }
+        .plan-desc { margin: 6px 0 12px; color: var(--muted); font-size: 0.9rem; }
         .plan-btn {
             width: 100%;
-            border: 1px solid transparent;
+            border: 1px solid #c1d6e9;
             border-radius: 10px;
             padding: 10px 12px;
             font-weight: 700;
             cursor: pointer;
-            color: #fff;
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: #123247;
+            background: #eff6fc;
         }
-        .plan-btn:hover { filter: brightness(0.96); }
-        .plan-btn-alt {
-            margin-top: 8px;
-            background: rgba(55,95,122,0.9);
+        .plan-btn:hover {
+            background: #e6f1fb;
+            border-color: #a8c6de;
         }
         .family-filter {
             border: 1px solid rgba(55,95,122,0.25);
@@ -381,7 +440,10 @@
             <div class="muted">Usuario: {{ $userName }}</div>
         </div>
         <div class="topbar-actions">
-            <a href="{{ route('content.index') }}" class="top-link">Editar contenido</a>
+            @if ($canManagePayments)
+                <a href="{{ route('admin.payments.index') }}" class="top-link">Panel pagos</a>
+                <a href="{{ route('content.index') }}" class="top-link">Editar contenido</a>
+            @endif
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button class="logout-btn" type="submit">Cerrar sesion</button>
@@ -397,41 +459,31 @@
         <div class="usage-banner" id="usageBanner"></div>
 
         <section class="paywall" id="paywallPanel" hidden>
-            <h2>Quieres continuar aprendiendo sin limites?</h2>
+            <h2>Elige un plan para continuar ahora</h2>
             <p id="paywallMessage">Adquiere uno de nuestros planes y practica cuando quieras.</p>
             <div class="plan-grid">
                 <article class="plan-card">
                     <h3 class="plan-name">{{ $access['plans']['monthly']['name'] }}</h3>
+                    <div class="plan-tag">Flexible</div>
                     <p class="plan-price">{{ $access['plans']['monthly']['price'] }}</p>
                     <p class="plan-desc">{{ $access['plans']['monthly']['description'] }}</p>
                     <form method="POST" action="{{ route('practice.subscribe') }}">
                         @csrf
                         <input type="hidden" name="plan" value="monthly">
                         <input type="hidden" name="payment_method" value="qr">
-                        <button class="plan-btn" type="submit">Pagar por QR</button>
-                    </form>
-                    <form method="POST" action="{{ route('practice.subscribe') }}">
-                        @csrf
-                        <input type="hidden" name="plan" value="monthly">
-                        <input type="hidden" name="payment_method" value="debit_card">
-                        <button class="plan-btn plan-btn-alt" type="submit">Pagar con tarjeta de debito</button>
+                        <button class="plan-btn" type="submit">Pagar por QR y subir comprobante</button>
                     </form>
                 </article>
-                <article class="plan-card">
+                <article class="plan-card featured">
                     <h3 class="plan-name">{{ $access['plans']['yearly']['name'] }}</h3>
+                    <div class="plan-tag">Mejor valor anual</div>
                     <p class="plan-price">{{ $access['plans']['yearly']['price'] }}</p>
                     <p class="plan-desc">{{ $access['plans']['yearly']['description'] }}</p>
                     <form method="POST" action="{{ route('practice.subscribe') }}">
                         @csrf
                         <input type="hidden" name="plan" value="yearly">
                         <input type="hidden" name="payment_method" value="qr">
-                        <button class="plan-btn" type="submit">Pagar por QR</button>
-                    </form>
-                    <form method="POST" action="{{ route('practice.subscribe') }}">
-                        @csrf
-                        <input type="hidden" name="plan" value="yearly">
-                        <input type="hidden" name="payment_method" value="debit_card">
-                        <button class="plan-btn plan-btn-alt" type="submit">Pagar con tarjeta de debito</button>
+                        <button class="plan-btn" type="submit">Pagar por QR y subir comprobante</button>
                     </form>
                 </article>
             </div>
@@ -513,6 +565,9 @@
         imageVisible: false,
         access: { ...initialAccess },
         selectedFamilyKeys: new Set(initialSyllableFamilies.map((family) => family.key)),
+        syllableQueue: [],
+        syllableQueuePosition: 0,
+        currentSyllableKey: null,
     };
 
     let autoNextTimer = null;
@@ -552,21 +607,30 @@
         if (access.is_subscribed) {
             const plan = access.plan_type === "yearly" ? "anual" : "mensual";
             refs.usageBanner.classList.remove("blocked");
-            refs.usageBanner.textContent = `Plan ${plan} activo hasta ${formatDate(access.plan_ends_at)}. Acceso ilimitado habilitado.`;
+            refs.usageBanner.innerHTML = `
+                <div class="usage-row"><span class="usage-dot"></span><span>Suscripcion ${plan} activa</span></div>
+                <div class="usage-detail">Vigente hasta ${formatDate(access.plan_ends_at)}. Acceso ilimitado habilitado.</div>
+            `;
             refs.paywallPanel.hidden = true;
             return;
         }
 
         if (access.can_practice) {
             refs.usageBanner.classList.remove("blocked");
-            refs.usageBanner.textContent = `Lecturas gratis hoy: ${access.attempts_remaining} de ${access.daily_limit} disponibles.`;
+            refs.usageBanner.innerHTML = `
+                <div class="usage-row"><span class="usage-dot"></span><span>Plan gratuito activo</span></div>
+                <div class="usage-detail">Intentos disponibles hoy: ${access.attempts_remaining} de ${access.daily_limit}.</div>
+            `;
             refs.paywallPanel.hidden = true;
             return;
         }
 
         refs.usageBanner.classList.add("blocked");
-        refs.usageBanner.textContent = `Llegaste al limite gratis de hoy (${access.daily_limit}). Puedes esperar hasta manana ${formatDate(access.next_reset_at)} o activar un plan para continuar sin limites.`;
-        refs.paywallMessage.textContent = "Si quieres continuar aprendiendo sin limites, adquiere nuestros planes mensual o anual.";
+        refs.usageBanner.innerHTML = `
+            <div class="usage-row"><span class="usage-dot"></span><span>Llegaste al limite gratuito de hoy</span></div>
+            <div class="usage-detail">Usaste ${access.daily_limit} de ${access.daily_limit} intentos. Se reinicia manana ${formatDate(access.next_reset_at)} o puedes activar un plan ahora.</div>
+        `;
+        refs.paywallMessage.textContent = "Desbloquea acceso inmediato con una suscripcion y practica sin limites.";
         refs.paywallPanel.hidden = false;
     }
 
@@ -591,15 +655,110 @@
         return curriculum[mode] || [];
     }
 
+    function shuffleArray(array) {
+        const copy = [...array];
+        for (let i = copy.length - 1; i > 0; i -= 1) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+    }
+
+    function buildSyllableQueue(list) {
+        const grouped = new Map();
+
+        list.forEach((item) => {
+            const familyKey = syllableFamilyKeyForItem(item);
+            if (!grouped.has(familyKey)) {
+                grouped.set(familyKey, []);
+            }
+            grouped.get(familyKey).push(item);
+        });
+
+        const orderedFamilies = initialSyllableFamilies
+            .map((family) => family.key)
+            .filter((familyKey) => grouped.has(familyKey));
+
+        grouped.forEach((_, familyKey) => {
+            if (!orderedFamilies.includes(familyKey)) {
+                orderedFamilies.push(familyKey);
+            }
+        });
+
+        const queue = [];
+        orderedFamilies.forEach((familyKey) => {
+            const shuffledFamily = shuffleArray(grouped.get(familyKey) || []);
+            shuffledFamily.forEach((item) => queue.push(item.key));
+        });
+
+        return queue;
+    }
+
+    function syncSyllableIndexWithKey(list) {
+        if (!list || list.length === 0) {
+            state.indexByMode.syllable = 0;
+            return;
+        }
+
+        const index = list.findIndex((item) => item.key === state.currentSyllableKey);
+        state.indexByMode.syllable = index >= 0 ? index : 0;
+    }
+
+    function resetSyllableQueue(list) {
+        if (!list || list.length === 0) {
+            state.syllableQueue = [];
+            state.syllableQueuePosition = 0;
+            state.currentSyllableKey = null;
+            state.indexByMode.syllable = 0;
+            return;
+        }
+
+        state.syllableQueue = buildSyllableQueue(list);
+        state.syllableQueuePosition = 0;
+        state.currentSyllableKey = state.syllableQueue[0] || null;
+        syncSyllableIndexWithKey(list);
+    }
+
+    function advanceSyllableQueue(list) {
+        if (!list || list.length === 0) {
+            resetSyllableQueue([]);
+            return;
+        }
+
+        const currentStillVisible = state.currentSyllableKey
+            && list.some((item) => item.key === state.currentSyllableKey);
+
+        if (!currentStillVisible || state.syllableQueue.length === 0) {
+            resetSyllableQueue(list);
+            return;
+        }
+
+        let nextPosition = state.syllableQueuePosition + 1;
+
+        if (nextPosition >= state.syllableQueue.length) {
+            state.syllableQueue = buildSyllableQueue(list);
+            nextPosition = 0;
+        }
+
+        state.syllableQueuePosition = nextPosition;
+        state.currentSyllableKey = state.syllableQueue[nextPosition] || null;
+        syncSyllableIndexWithKey(list);
+    }
+
     function setInitialIndexForMode(mode) {
         const list = listForMode(mode);
         if (!list || list.length === 0) {
             state.indexByMode[mode] = 0;
+            if (mode === "syllable") {
+                state.syllableQueue = [];
+                state.syllableQueuePosition = 0;
+                state.currentSyllableKey = null;
+            }
             return;
         }
 
         if (mode === "syllable") {
-            state.indexByMode[mode] = Math.floor(Math.random() * list.length);
+            resetSyllableQueue(list);
             return;
         }
 
@@ -626,6 +785,23 @@
     function currentItem() {
         const list = listForMode(state.mode);
         if (!list || list.length === 0) return null;
+
+        if (state.mode === "syllable") {
+            const current = list.find((item) => item.key === state.currentSyllableKey);
+            if (current) {
+                syncSyllableIndexWithKey(list);
+                return current;
+            }
+
+            resetSyllableQueue(list);
+            const fallback = list.find((item) => item.key === state.currentSyllableKey);
+            if (fallback) {
+                syncSyllableIndexWithKey(list);
+                return fallback;
+            }
+            return null;
+        }
+
         return list[state.indexByMode[state.mode] % list.length];
     }
 
@@ -718,7 +894,11 @@
         if (!state.access.can_practice) return;
         const list = listForMode(state.mode);
         if (!list || list.length === 0) return;
-        state.indexByMode[state.mode] = nextIndexForMode(state.mode, list);
+        if (state.mode === "syllable") {
+            advanceSyllableQueue(list);
+        } else {
+            state.indexByMode[state.mode] = nextIndexForMode(state.mode, list);
+        }
         state.imageVisible = false;
         render();
     }

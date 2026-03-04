@@ -18,18 +18,20 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::query()->firstOrCreate([
+        User::query()->updateOrCreate([
             'email' => 'test@example.com',
         ], [
             'name' => 'Test User',
             'password' => 'password',
+            'is_admin' => false,
         ]);
 
-        User::query()->firstOrCreate([
+        User::query()->updateOrCreate([
             'email' => 'ite.innova@gmail.com',
         ], [
             'name' => 'Ite Innova',
             'password' => '123456',
+            'is_admin' => true,
         ]);
 
         $vowels = ['a', 'e', 'i', 'o', 'u'];

@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -32,6 +33,7 @@ class PracticeController extends Controller
             'curriculum' => $curriculum,
             'stats' => $stats,
             'userName' => $user->name,
+            'canManagePayments' => (bool) $user->is_admin,
             'access' => $this->buildAccessState($user),
             'syllableFamilies' => $this->buildSyllableFamilies($curriculum['syllable']),
         ]);
@@ -99,7 +101,7 @@ class PracticeController extends Controller
     {
         $data = $request->validate([
             'plan' => ['required', 'in:monthly,yearly'],
-            'payment_method' => ['required', 'in:qr,debit_card'],
+            'payment_method' => ['required', 'in:qr'],
         ]);
 
         $user = $request->user();
@@ -124,37 +126,61 @@ class PracticeController extends Controller
         abort_unless((int) $payment->user_id === (int) $request->user()->id, 403);
 
         $planLabel = $payment->plan_type === 'yearly' ? 'Plan anual' : 'Plan mensual';
-        $qrPayload = implode('|', [
-            'SILABO',
-            $payment->reference,
-            number_format((float) $payment->amount, 2, '.', ''),
-            $payment->currency,
-            $planLabel,
-        ]);
 
         return view('practice.payment', [
             'payment' => $payment,
             'planLabel' => $planLabel,
-            'qrImageUrl' => 'https://quickchart.io/qr?size=320&text='.urlencode($qrPayload),
+            'proofUrl' => $payment->proof_path ? asset(ltrim($payment->proof_path, '/')) : null,
         ]);
     }
 
-    public function confirmPayment(Request $request, SubscriptionPayment $payment): RedirectResponse
+    public function submitPaymentProof(Request $request, SubscriptionPayment $payment): RedirectResponse
     {
         abort_unless((int) $payment->user_id === (int) $request->user()->id, 403);
 
-        if ($payment->status !== 'approved') {
-            $payment->forceFill([
-                'status' => 'approved',
-                'paid_at' => now(),
-            ])->save();
+        if ($payment->status === 'approved') {
+            return back()->with('status', 'Este pago ya fue aprobado.');
         }
 
-        $this->activatePlan($request->user(), $payment->plan_type);
+        $data = $request->validate([
+            'proof_file' => ['required', 'file', 'max:8192', 'mimes:jpg,jpeg,png,webp,pdf'],
+        ]);
+
+        $directory = public_path('uploads/payment-proofs');
+        if (! File::exists($directory)) {
+            File::makeDirectory($directory, 0755, true);
+        }
+
+        $proofFile = $data['proof_file'];
+        $filename = sprintf(
+            'payment_%d_%s.%s',
+            $payment->id,
+            now()->format('YmdHis'),
+            $proofFile->getClientOriginalExtension()
+        );
+        $proofFile->move($directory, $filename);
+        $relativePath = '/uploads/payment-proofs/'.$filename;
+
+        if ($payment->proof_path) {
+            $oldPath = public_path(ltrim($payment->proof_path, '/'));
+            if (File::exists($oldPath)) {
+                File::delete($oldPath);
+            }
+        }
+
+        $payment->forceFill([
+            'proof_path' => $relativePath,
+            'proof_uploaded_at' => now(),
+            'status' => 'submitted',
+            'reviewed_by' => null,
+            'reviewed_at' => null,
+            'review_notes' => null,
+            'paid_at' => null,
+        ])->save();
 
         return redirect()
-            ->route('practice.index')
-            ->with('status', 'Pago confirmado ('.$payment->reference.'). Tu plan ya esta activo.');
+            ->route('practice.payment.show', $payment)
+            ->with('status', 'Comprobante enviado. Espera la verificacion manual del administrador.');
     }
 
     /**

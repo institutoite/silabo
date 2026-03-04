@@ -25,6 +25,7 @@ class User extends Authenticatable
         'password',
         'plan_type',
         'plan_ends_at',
+        'is_admin',
     ];
 
     /**
@@ -48,6 +49,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'plan_ends_at' => 'datetime',
+            'is_admin' => 'boolean',
         ];
     }
 
