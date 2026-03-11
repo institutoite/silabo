@@ -50,6 +50,10 @@
             display: inline-block;
         }
         .top-link:hover { background: rgba(255,255,255,0.2); }
+        .top-link-btn {
+            cursor: pointer;
+            font: inherit;
+        }
         .logout-btn {
             border: 1px solid rgba(255,255,255,0.32);
             border-radius: 10px;
@@ -292,7 +296,7 @@
         }
         .item-stage {
             position: relative;
-            min-height: clamp(220px, 42vh, 360px);
+            min-height: clamp(180px, 34vh, 300px);
             border: 1px solid rgba(55,95,122,0.25);
             border-radius: 14px;
             overflow: hidden;
@@ -304,7 +308,8 @@
             inset: 0;
             width: 100%;
             height: 100%;
-            object-fit: cover;
+            object-fit: contain;
+            object-position: center;
             opacity: 0;
             transition: opacity 220ms ease;
             pointer-events: none;
@@ -443,6 +448,8 @@
             @if ($canManagePayments)
                 <a href="{{ route('admin.payments.index') }}" class="top-link">Panel pagos</a>
                 <a href="{{ route('content.index') }}" class="top-link">Editar contenido</a>
+            @else
+                <button type="button" class="top-link top-link-btn" id="btnUpgradePlan">Mejorar plan</button>
             @endif
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
@@ -560,6 +567,7 @@
             syllable: 0,
             word: 0,
             sentence: 0,
+            
         },
         stats: { ...initialStats },
         imageVisible: false,
@@ -591,6 +599,7 @@
         familyOptions: document.getElementById("familyOptions"),
         btnFamiliesAll: document.getElementById("btnFamiliesAll"),
         btnFamiliesNone: document.getElementById("btnFamiliesNone"),
+        btnUpgradePlan: document.getElementById("btnUpgradePlan"),
     };
 
     function formatDate(isoString) {
@@ -1005,6 +1014,12 @@
         state.imageVisible = false;
         render();
     });
+    if (refs.btnUpgradePlan) {
+        refs.btnUpgradePlan.addEventListener("click", () => {
+            refs.paywallPanel.hidden = false;
+            refs.paywallPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+    }
 
     setInitialIndexForMode("syllable");
     render();

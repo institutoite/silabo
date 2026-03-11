@@ -280,9 +280,33 @@ class PracticeController extends Controller
         return [
             'key' => $item->slug,
             'text' => $item->text,
-            'image' => $item->image_url ?: null,
-            'audio' => $item->audio_url ?: null,
+            'image' => $this->resolveMediaUrl($item->image_url),
+            'audio' => $this->resolveMediaUrl($item->audio_url),
         ];
+    }
+
+    private function resolveMediaUrl(?string $url): ?string
+    {
+        if (! $url) {
+            return null;
+        }
+
+        // Keep remote URLs untouched.
+        if (preg_match('/^https?:\\/\\//i', $url)) {
+            return $url;
+        }
+
+        $relativePath = ltrim($url, '/');
+        if (File::exists(public_path($relativePath))) {
+            return $url;
+        }
+
+        $pngCandidate = preg_replace('/\\.[a-z0-9]+$/i', '.png', $relativePath);
+        if ($pngCandidate && File::exists(public_path($pngCandidate))) {
+            return '/'.$pngCandidate;
+        }
+
+        return $url;
     }
 
     /**
